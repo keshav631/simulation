@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-gradient-to-b from-brand-50 via-white to-eco-50 min-h-screen text-slate-800;
+}
+
+.card {
+  @apply bg-white/90 backdrop-blur shadow-md rounded-xl border border-slate-100;
+}
+
+.btn {
+  @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors;
+}
+
+.btn-primary {
+  @apply bg-brand-600 hover:bg-brand-700 text-white;
+}
+
+.btn-outline {
+  @apply border border-brand-600 text-brand-700 hover:bg-brand-50;
+}
+
+

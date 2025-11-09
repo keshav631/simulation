@@ -1,0 +1,176 @@
+================================================================================
+                    REAL SENSOR DATA FLOW - COMPLETE ARCHITECTURE
+================================================================================
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          HARDWARE LAYER                                     │
+│                                                                             │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
+│  │  NO₂ Sensor  │  │  NO₂ Sensor  │  │ Flow Sensor  │  │ Temp Sensor  │  │
+│  │   (Inlet)    │  │  (Outlet)    │  │              │  │  (Optional)  │  │
+│  │              │  │              │  │              │  │              │  │
+│  │ Measures:    │  │ Measures:    │  │ Measures:    │  │ Measures:    │  │
+│  │ 0.08 ppm     │  │ 0.015 ppm    │  │ 45 L/min     │  │ 25°C         │  │
+│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  │
+│         │                  │                  │                  │          │
+│         └──────────────────┴──────────────────┴──────────────────┘          │
+│                              │                                              │
+│                    Electrical Signals (Voltage)                             │
+│                              │                                              │
+│                       ┌──────▼───────┐                                      │
+│                       │    ESP32     │                                      │
+│                       │Microcontroller│                                     │
+│                       │              │                                      │
+│                       │ • Reads ADC  │                                      │
+│                       │ • Converts   │                                      │
+│                       │ • Processes  │                                      │
+│                       │ • WiFi       │                                      │
+│                       └──────┬───────┘                                      │
+└──────────────────────────────┼──────────────────────────────────────────────┘
+                               │
+                               │ WiFi / Ethernet
+                               │ HTTP POST / WebSocket / MQTT
+                               │
+┌──────────────────────────────▼──────────────────────────────────────────────┐
+│                      COMMUNICATION LAYER                                     │
+│                                                                             │
+│  ESP32 sends JSON data:                                                     │
+│  {                                                                          │
+│    "timestamp": "2025-01-08T14:30:00Z",                                    │
+│    "no2_in_ppm": 0.08,                                                     │
+│    "no2_out_ppm": 0.015,                                                   │
+│    "flow_lpm": 45                                                          │
+│  }                                                                          │
+│                                                                             │
+└──────────────────────────────┬──────────────────────────────────────────────┘
+                               │
+                               │ HTTP POST / WebSocket / MQTT
+                               │
+┌──────────────────────────────▼──────────────────────────────────────────────┐
+│                       BACKEND SERVER LAYER                                   │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  Backend Server (Node.js/Python/Go/etc.)                            │   │
+│  │                                                                     │   │
+│  │  1. Receives HTTP POST from ESP32                                  │   │
+│  │  2. Validates sensor data                                          │   │
+│  │  3. Stores in database (PostgreSQL/MongoDB/InfluxDB)              │   │
+│  │  4. Broadcasts to WebSocket clients                                │   │
+│  │  5. Provides REST API endpoints                                    │   │
+│  │                                                                     │   │
+│  │  Endpoints:                                                         │   │
+│  │  • POST /api/sensors/reading  (ESP32 sends data here)             │   │
+│  │  • GET  /api/sensors/latest   (Frontend gets latest)              │   │
+│  │  • GET  /api/sensors/history  (Frontend gets history)             │   │
+│  │  • WebSocket /  (Real-time updates)                               │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  Database (PostgreSQL/MongoDB/InfluxDB)                             │   │
+│  │                                                                     │   │
+│  │  Stores all sensor readings:                                        │   │
+│  │  • Timestamp                                                        │   │
+│  │  • NO₂ inlet (ppm)                                                  │   │
+│  │  • NO₂ outlet (ppm)                                                 │   │
+│  │  • Flow rate (L/min)                                                │   │
+│  │  • Historical data for analysis                                     │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+└──────────────────────────────┬──────────────────────────────────────────────┘
+                               │
+                               │ HTTP REST API / WebSocket
+                               │
+┌──────────────────────────────▼──────────────────────────────────────────────┐
+│                        FRONTEND LAYER                                        │
+│                    (This React Application)                                  │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  React Application (airsense-no2)                                   │   │
+│  │                                                                     │   │
+│  │  • Fetches data from backend API                                    │   │
+│  │  • WebSocket connection for real-time updates                       │   │
+│  │  • Displays data in Dashboard                                       │   │
+│  │  • Shows Activated Carbon Filter status                             │   │
+│  │  • Updates charts in real-time                                      │   │
+│  │                                                                     │   │
+│  │  Components:                                                        │   │
+│  │  • Dashboard.tsx - Main NO₂ monitoring                             │   │
+│  │  • ActivatedCarbonPanel.tsx - Filter consumption                   │   │
+│  │  • Logs.tsx - Historical data                                      │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+================================================================================
+                           DATA FLOW SUMMARY
+================================================================================
+
+1. SENSORS (Hardware)
+   └─> Measure NO₂ concentration, flow rate
+       Output: Electrical signals (voltage)
+
+2. ESP32 (Microcontroller)
+   └─> Reads sensor signals via ADC
+       Converts to digital values
+       Creates JSON payload
+       Sends via WiFi to backend
+
+3. BACKEND SERVER
+   └─> Receives data from ESP32
+       Validates and stores in database
+       Provides REST API
+       Broadcasts via WebSocket
+
+4. FRONTEND (React App)
+   └─> Fetches data from backend API
+       Connects to WebSocket for real-time updates
+       Displays in Dashboard
+       Shows charts and metrics
+
+================================================================================
+                        CURRENT IMPLEMENTATION
+================================================================================
+
+✅ COMPLETED:
+   • React frontend with simulation
+   • Dashboard components
+   • Activated Carbon Filter panel
+   • Data visualization (charts)
+   • Local storage for logs
+
+⚠️  TODO FOR REAL SENSORS:
+   • Set up backend server (Node.js/Python)
+   • Program ESP32 with sensor code
+   • Connect physical sensors to ESP32
+   • Configure WiFi on ESP32
+   • Update .env file in React app
+   • Test end-to-end data flow
+
+================================================================================
+                          COMMUNICATION OPTIONS
+================================================================================
+
+Option 1: HTTP REST API (Simple)
+  ESP32 → HTTP POST → Backend → Frontend polls API
+  Pros: Simple, works everywhere
+  Cons: Not real-time, requires polling
+
+Option 2: WebSocket (Real-time)
+  ESP32 → HTTP POST → Backend → WebSocket → Frontend
+  Pros: True real-time updates
+  Cons: Requires persistent connection
+
+Option 3: MQTT (IoT Standard)
+  ESP32 → MQTT Broker → Backend subscribes → Frontend gets from API
+  Pros: Industry standard, reliable, scalable
+  Cons: Requires MQTT broker
+
+================================================================================
+
+For detailed integration instructions, see:
+  • docs/INTEGRATION_GUIDE.md - Step-by-step setup
+  • docs/DATA_SOURCES.md - Detailed explanation
+  • docs/SENSOR_DATA_FLOW.md - Complete architecture
+
+================================================================================
+
